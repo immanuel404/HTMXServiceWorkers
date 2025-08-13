@@ -4,112 +4,95 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Http\Response;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
-
 
 class ProductController extends Controller
 {
-
-    public function index(Request $request)
+    public function index()
     {
-        $query = Product::query();
-
-        if ($search = $request->get('search')) {
-            $query->where('name', 'like', "%$search%")
-                  ->orWhere('code', 'like', "%$search%");
-        }
-        $products = $query->latest()->paginate(10);
-
-        if ($request->header('HX-Request')) {
-            return view('products._table', compact('products'));
-        }
-
-        return view('products.index', compact('products'));
-    }
-
-
-    public function create()
-    {
-        return view('products.create_form');
+        $products = Product::orderBy('name')->get();
+        return response()->json($products);
     }
 
 
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'code'  => 'required|string|max:10|unique:products',
-            'name'  => 'required|string|max:50',
-            'price' => 'required|numeric|min:1',
-        ]);
+    try {
+            $validatedData = $request->validate([
+                'code' => 'required|unique:products|max:255',
+                'name' => 'required|max:255',
+                'price' => 'required|numeric|min:0',
+            ]);
 
-        if ($validator->fails()) {
-            $errorString = implode('<br>', $validator->errors()->all());
-            return response($errorString, 422)
-                ->header('Content-Type', 'text/plain'); // Explicitly set content type
+            $product = Product::create($validatedData);
+
+            return response()->json([
+                'message' => 'Product created successfully.',
+                'product' => $product
+            ], Response::HTTP_CREATED);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'errors' => $e->errors()
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'An unexpected error occurred.',
+                'error' => $e->getMessage()
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
-
-        $product = Product::create($validator->validated());
-
-        return response(
-            view('products._product_row', compact('product'))
-        )->header('HX-Trigger', json_encode([
-            'showToast' => [
-                'message' => 'Product saved successfully.',
-                'type' => 'success' //'danger','warning'
-            ],
-            'closeModal' => true
-        ]));
     }
 
 
-    public function edit(Product $product)
+    public function show(Product $product)
     {
-        return view('products.edit_form', compact('product'));
+        return response()->json($product);
     }
 
 
     public function update(Request $request, Product $product)
     {
-        $validator = Validator::make($request->all(), [
-            'code'  => 'required|string|max:10|unique:products,code,' . $product->id,
-            'name'  => 'required|string|max:50',
-            'price' => 'required|numeric|min:1',
-        ]);
+        try {
+            $validatedData = $request->validate([
+                'code' => 'required|max:255|unique:products,code,' . $product->id,
+                'name' => 'required|max:255',
+                'price' => 'required|numeric|min:0',
+            ]);
 
-        if ($validator->fails()) {
-            $errorString = implode('<br>', $validator->errors()->all());
-            return response($errorString, 422)
-                ->header('Content-Type', 'text/plain'); // Explicitly set content type
-        }
+            $product->update($validatedData);
 
-        $product->update($validator->validated());
-
-        $updatedProduct = Product::find($product->id);
-
-        return response(
-            view('products._product_row', ['product' => $updatedProduct])
-        )->header('HX-Trigger', json_encode([
-            'showToast' => [
+            return response()->json([
                 'message' => 'Product updated successfully.',
-                'type' => 'success' //'danger','warning'
-            ],
-            'closeModal' => true
-        ]));
+                'product' => $product
+            ], Response::HTTP_OK);
+
+        } catch (ValidationException $e) {
+            return response()->json([
+                'errors' => $e->errors()
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'An unexpected error occurred.',
+                'error' => $e->getMessage()
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
     }
 
 
     public function destroy(Product $product)
     {
-        $product->delete();
-
-        return response(null, 200)
-            ->header('HX-Trigger', json_encode([
-                'showToast' => [
-                    'message' => '🗑️ Product deleted.',
-                    'type' => 'success' //'danger','warning'
-                ]
-            ]));
+        try {
+            $product->delete();
+            return response()->json([
+                'message' => 'Product deleted successfully.'
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'message' => 'Failed to delete the product.',
+                'error' => $e->getMessage()
+            ], 500);
+        }
     }
+
 }
