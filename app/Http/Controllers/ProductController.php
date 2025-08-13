@@ -55,7 +55,10 @@ class ProductController extends Controller
         return response(
             view('products._product_row', compact('product'))
         )->header('HX-Trigger', json_encode([
-            'showToast' => 'Product saved successfully.',
+            'showToast' => [
+                'message' => 'Product saved successfully.',
+                'type' => 'success' //'danger','warning'
+            ],
             'closeModal' => true
         ]));
     }
@@ -88,7 +91,10 @@ class ProductController extends Controller
         return response(
             view('products._product_row', ['product' => $updatedProduct])
         )->header('HX-Trigger', json_encode([
-            'showToast' => 'Product updated successfully.',
+            'showToast' => [
+                'message' => 'Product updated successfully.',
+                'type' => 'success' //'danger','warning'
+            ],
             'closeModal' => true
         ]));
     }
@@ -100,7 +106,10 @@ class ProductController extends Controller
 
         return response(null, 200)
             ->header('HX-Trigger', json_encode([
-                'showToast' => '🗑️ Product deleted.',
+                'showToast' => [
+                    'message' => '🗑️ Product deleted.',
+                    'type' => 'success' //'danger','warning'
+                ]
             ]));
     }
 }
